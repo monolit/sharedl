@@ -112,6 +112,7 @@ object Downloader {
             .put("ffmpeg", ffBin)
             .put("ffmpeg_libs", ffLibs)
             .put("tmp", ctx.cacheDir.absolutePath)
+            .put("js_runtime", File(ctx.applicationInfo.nativeLibraryDir, "libqjs.so").absolutePath)
             .put("proxy", Prefs.proxy(ctx).trim())
             .put("extra", Prefs.extra(ctx).trim())
 

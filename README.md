@@ -39,8 +39,8 @@ base64 -w0 release.jks     # результат → секрет KEYSTORE_BASE64
 
 ## JavaScript в yt-dlp
 
-ShareDL не устанавливает `yt-dlp-ejs` и не использует Android WebView как JS challenge provider.
-Для JavaScript yt-dlp оставлен штатный выбор runtime (по умолчанию Deno, если он доступен в `PATH`);
-удалённые EJS-компоненты отключены. Сам runtime и challenge-solver — разные части: без EJS-скриптов
-YouTube может не отдать некоторые потоки, даже если JavaScript runtime доступен. APK не включает
-Deno для Android. WebView в разделе Cookies остаётся только для обычного входа на сайты и сохранения cookies.
+ShareDL включает QuickJS-NG `0.18.0`, собираемый под Android NDK для `arm64-v8a` (и `x86_64` при отдельной dev-сборке). Исполняемый файл упакован как `libqjs.so` в `jniLibs`, чтобы Android извлекал его в `nativeLibraryDir`: запуск бинарников из обычной writable-папки приложения на современных Android блокируется.
+
+yt-dlp получает `--js-runtimes quickjs:<nativeLibraryDir>/libqjs.so`. Штатный runtime Deno остаётся первым по приоритету, но в APK не поставляется; QuickJS-NG используется как доступный локальный fallback. Вместе с yt-dlp устанавливается `yt-dlp-ejs` `0.8.0` — набор challenge-solver скриптов. При обновлении приложения пакет EJS также обновляется из PyPI.
+
+Это включает решение JavaScript signature / `n` challenges, но не гарантирует скачивание каждого YouTube-потока: GVS PO Token, ограничения IP/аккаунта и ответы HTTP 403 являются отдельными механизмами и могут требовать PO Token Provider, cookies или другой сети. WebView в разделе Cookies по-прежнему используется только для входа на сайты и сохранения cookies.

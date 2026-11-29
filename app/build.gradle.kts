@@ -12,6 +12,10 @@ val includeX86_64 = providers.gradleProperty("sharedl.includeX86_64")
     .map { it.toBoolean() }
     .getOrElse(false)
 
+// QuickJS-NG is built as an Android executable and packaged under jniLibs.
+val quickJsJniLibs = layout.buildDirectory.dir("generated/quickjs/jniLibs")
+val quickJsAbis = if (includeX86_64) "arm64-v8a,x86_64" else "arm64-v8a"
+
 // curl-cffi 0.17.0's Android CPython 3.13 wheel asks for cffi>=2.1.1,
 // which Chaquopy's Android repository doesn't publish. Its 2.1.1 minimum
 // is needed for CPython 3.15 ABI changes, not for this CPython 3.13 build.
@@ -39,6 +43,7 @@ tasks.configureEach {
 android {
     namespace = "app.sharedl"
     compileSdk = 34
+    ndkVersion = "27.2.12479018"
     defaultConfig {
         applicationId = "app.sharedl"
         minSdk = 29
@@ -67,13 +72,39 @@ android {
             signingConfig = signingConfigs.getByName(if (ksPath != null) "release" else "debug")
         }
     }
-    // нужно, чтобы libffmpeg.so лежал распакованным в nativeLibraryDir
-    packaging { jniLibs { useLegacyPackaging = true } }
+    // libffmpeg.so and the qjs executable must be extracted into nativeLibraryDir.
+    // Keep qjs intact: it is an executable ELF stored with a .so filename so
+    // Android extracts it to the permitted native-library directory.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += setOf("**/libqjs.so")
+        }
+    }
+    sourceSets.getByName("main").jniLibs.srcDir(quickJsJniLibs)
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+val buildQuickJs = tasks.register<Exec>("buildQuickJs") {
+    val buildScript = rootProject.file("scripts/build_quickjs_android.py")
+    inputs.file(buildScript)
+    inputs.property("quickJsAbis", quickJsAbis)
+    outputs.dir(quickJsJniLibs)
+    commandLine(
+        "python3",
+        buildScript.absolutePath,
+        quickJsJniLibs.get().asFile.absolutePath,
+        "--ndk", android.ndkDirectory.absolutePath,
+        "--abis", quickJsAbis
+    )
+}
+
+tasks.configureEach {
+    if (name == "preBuild") dependsOn(buildQuickJs)
 }
 
 chaquopy {
@@ -82,6 +113,8 @@ chaquopy {
         if (!includeX86_64) extractPackages("curl_cffi")
         pip {
             install("yt-dlp")
+            // EJS challenge scripts must accompany the installed yt-dlp version.
+            install("yt-dlp-ejs==0.8.0")
             install("gallery-dl")
             install("mutagen")   // обложки в m4a/opus без ffmpeg
             install("requests")  // нужен libdl (и gallery-dl)

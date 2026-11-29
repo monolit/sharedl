@@ -30,6 +30,9 @@ jobs:
       - name: Accept SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      - name: Install Android NDK and CMake for QuickJS-NG
+        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \"ndk;27.2.12479018\" \"cmake;3.22.1\""
+
       # gradlew в проекте нет — ставим Gradle 8.7 (нужен для AGP 8.5.2)
       - uses: gradle/actions/setup-gradle@v4
         with:

@@ -1,6 +1,6 @@
 """Загрузчик для ShareDL: yt-dlp -> gallery-dl -> og:image.
-Вызывается из Kotlin через Chaquopy. Обновления yt-dlp/gallery-dl берутся из PyPI
-как wheel и подключаются через sys.path (без пересборки APK)."""
+Вызывается из Kotlin через Chaquopy. Обновления yt-dlp/gallery-dl/yt-dlp-ejs
+берутся из PyPI как wheel и подключаются через sys.path (без пересборки APK)."""
 import glob
 import hashlib
 import json
@@ -25,7 +25,7 @@ os.makedirs(UPD, exist_ok=True)
 
 UA = ("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/126.0 Mobile Safari/537.36")
-PKGS = {"yt-dlp": "yt_dlp", "gallery-dl": "gallery_dl"}
+PKGS = {"yt-dlp": "yt_dlp", "gallery-dl": "gallery_dl", "yt-dlp-ejs": "yt_dlp_ejs"}
 IMG_RE = re.compile(r"\.(jpe?g|png|webp|gif|bmp)$", re.I)
 SKIP_EXT = {".part", ".ytdl", ".json", ".temp", ".tmp", ".description", ".vtt", ".srt"}
 AUDIO_EXT = {".m4a", ".mp3", ".opus", ".ogg", ".flac", ".wav", ".aac", ".mka"}
@@ -330,7 +330,13 @@ def _ytdlp_args(out_dir, o, sponsor=True):
         filtered_extra.append(token)
         i += 1
     args += filtered_extra
-    # Do not let custom arguments reactivate downloadable EJS components.
+    # Android bundles QuickJS-NG as an executable in nativeLibraryDir. Keep
+    # yt-dlp's default Deno preference, with this explicit QuickJS fallback.
+    # The companion yt-dlp-ejs package supplies the local challenge scripts;
+    # remote component downloads remain disabled for predictable offline use.
+    js_runtime = o.get("js_runtime")
+    if js_runtime and os.path.isfile(js_runtime) and os.access(js_runtime, os.X_OK):
+        args += ["--js-runtimes", f"quickjs:{js_runtime}"]
     args += ["--no-remote-components"]
     return args
 
