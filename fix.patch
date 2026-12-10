@@ -1,0 +1,17 @@
+diff --git a/app/src/main/python/dl.py b/app/src/main/python/dl.py
+--- a/app/src/main/python/dl.py
++++ b/app/src/main/python/dl.py
+@@ -78,13 +78,4 @@ def _activate():
+
+ _activate()
+
+-# Remove an updater wheel left by older builds. The app no longer installs or
+-# loads yt-dlp-ejs; yt-dlp keeps its own default JS-runtime configuration.
+-for _obsolete_wheel in glob.glob(os.path.join(UPD, "yt_dlp_ejs-*.whl")):
+-    try:
+-        os.remove(_obsolete_wheel)
+-    except OSError:
+-        pass
+-
+-
+ def _http_proxy(proxy):
