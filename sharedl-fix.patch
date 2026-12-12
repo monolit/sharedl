@@ -1,0 +1,57 @@
+diff --git a/app/src/main/java/app/sharedl/Jobs.kt b/app/src/main/java/app/sharedl/Jobs.kt
+index 0000000..0000000 100644
+--- a/app/src/main/java/app/sharedl/Jobs.kt
++++ b/app/src/main/java/app/sharedl/Jobs.kt
+@@ -36,4 +36,4 @@
+-    // Remove all terminal jobs, including FAILED and CANCELED; keep queued/running/paused.
++    // Remove successful and canceled jobs, but keep FAILED visible for inspection and retry.
+     fun clearFinished() = list.update { l ->
+-        l.filter { it.state == DlState.QUEUED || it.state == DlState.RUNNING || it.state == DlState.PAUSED }
++        l.filterNot { it.state == DlState.DONE || it.state == DlState.CANCELED }
+     }
+
+diff --git a/app/src/main/python/dl.py b/app/src/main/python/dl.py
+index 0000000..0000000 100644
+--- a/app/src/main/python/dl.py
++++ b/app/src/main/python/dl.py
+@@ -539,11 +539,11 @@
+         # Zerochan serves an anti-bot challenge to generic urllib/Chrome UAs.
+-        # gallery-dl's own UA is accepted by the site's current bot check.
++        # Zerochan expects the exact gallery-dl UA: gallery-dl/<version>.
+         try:
+             import gallery_dl
+             from gallery_dl import version as gallery_version
+             version_text = str(getattr(gallery_version, "__version__", "") or
+                                getattr(gallery_dl, "__version__", "") or "1.32")
+         except Exception:
+             version_text = "1.32"
+-        config.set(("extractor", "zerochan"), "user-agent", f"gallery-dl/{version_text} (by mikf)")
++        config.set(("extractor", "zerochan"), "user-agent", f"gallery-dl/{version_text}")
+         root = logging.getLogger()
+@@ -1040,5 +1040,10 @@
+     except Exception:
+         return False
+ 
+ 
++def _is_zerochan_url(url):
++    host = (urllib.parse.urlsplit(url).hostname or "").lower().rstrip(".")
++    return host == "zerochan.net" or host.endswith(".zerochan.net")
++
++
+ def _cookie_status(path, host):
+@@ -1230,4 +1235,8 @@
+     info = {}
++    zerochan = _is_zerochan_url(url)
+     if not files:
+-        steps = ["gallery", "ytdlp"] if _gallery_first(url) else ["ytdlp", "gallery"]
++        if zerochan:
++            steps = ["gallery"]
++        else:
++            steps = ["gallery", "ytdlp"] if _gallery_first(url) else ["ytdlp", "gallery"]
+         files = _chain(job, url, out_dir, o, cb, steps, info)
+@@ -1249,4 +1258,4 @@
+-    if not files:
++    if not files and not zerochan:
+         files = _og_step(job, url, out_dir, o, cb, info)
+     if not files:
+         _blocked_hint(url, info, o, cb)

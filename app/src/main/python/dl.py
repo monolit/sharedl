@@ -537,7 +537,7 @@ def _gallery(url, out_dir, o, cb):
         if o.get("proxy"):
             config.set(("extractor",), "proxy", o["proxy"])
         # Zerochan serves an anti-bot challenge to generic urllib/Chrome UAs.
-        # gallery-dl's own UA is accepted by the site's current bot check.
+        # Zerochan expects the exact gallery-dl UA: gallery-dl/<version>.
         try:
             import gallery_dl
             from gallery_dl import version as gallery_version
@@ -545,7 +545,7 @@ def _gallery(url, out_dir, o, cb):
                                getattr(gallery_dl, "__version__", "") or "1.32")
         except Exception:
             version_text = "1.32"
-        config.set(("extractor", "zerochan"), "user-agent", f"gallery-dl/{version_text} (by mikf)")
+        config.set(("extractor", "zerochan"), "user-agent", f"gallery-dl/{version_text}")
         root = logging.getLogger()
         h, old = _LogH(cb), root.level
         root.addHandler(h)
@@ -1041,6 +1041,11 @@ def _gallery_first(url):
         return False
 
 
+def _is_zerochan_url(url):
+    host = (urllib.parse.urlsplit(url).hostname or "").lower().rstrip(".")
+    return host == "zerochan.net" or host.endswith(".zerochan.net")
+
+
 def _cookie_status(path, host):
     """none / valid / expired / unreadable для cookies, реально относящихся к host."""
     if not path or not os.path.isfile(path):
@@ -1228,8 +1233,12 @@ def _page(job, url, out_dir, o, cb):
         except Exception as e:
             cb.onLog("youtube post: " + _short(e))
     info = {}
+    zerochan = _is_zerochan_url(url)
     if not files:
-        steps = ["gallery", "ytdlp"] if _gallery_first(url) else ["ytdlp", "gallery"]
+        if zerochan:
+            steps = ["gallery"]
+        else:
+            steps = ["gallery", "ytdlp"] if _gallery_first(url) else ["ytdlp", "gallery"]
         files = _chain(job, url, out_dir, o, cb, steps, info)
     # yt-dlp сам прошёл по редиректу (например, facebook.com/share/... -> пост): пробуем gallery-dl и og уже по нему
     target = info.get("redirect") or ""
@@ -1246,7 +1255,7 @@ def _page(job, url, out_dir, o, cb):
             files = _chain(job, target, out_dir, o, cb, ["gallery"], info)
         if not files:
             files = _og_step(job, target, out_dir, o, cb, info)
-    if not files:
+    if not files and not zerochan:
         files = _og_step(job, url, out_dir, o, cb, info)
     if not files:
         _blocked_hint(url, info, o, cb)

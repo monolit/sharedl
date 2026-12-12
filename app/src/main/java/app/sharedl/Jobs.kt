@@ -33,9 +33,9 @@ object Jobs {
 
     fun update(id: Int, f: (DlJob) -> DlJob) = list.update { l -> l.map { if (it.id == id) f(it) else it } }
 
-    // Remove all terminal jobs, including FAILED and CANCELED; keep queued/running/paused.
+    // Remove successful and canceled jobs, but keep FAILED visible for inspection and retry.
     fun clearFinished() = list.update { l ->
-        l.filter { it.state == DlState.QUEUED || it.state == DlState.RUNNING || it.state == DlState.PAUSED }
+        l.filterNot { it.state == DlState.DONE || it.state == DlState.CANCELED }
     }
 }
 
