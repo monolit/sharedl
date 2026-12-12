@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cookiesEmpty: TextView
     private lateinit var jobsBox: LinearLayout
     private lateinit var jobsEmpty: TextView
+    private var journalScroll: ScrollView? = null
     private val cards = HashMap<Int, JobCard>()
 
     private val pickCookies = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -271,6 +272,14 @@ class MainActivity : AppCompatActivity() {
     private fun show(id: Int) {
         current = id
         pages.forEach { (k, v) -> v.visibility = if (k == id) View.VISIBLE else View.GONE }
+        if (id == ID_LOG) {
+            journalScroll?.post {
+                val scroll = journalScroll ?: return@post
+                val child = scroll.getChildAt(0) ?: return@post
+                val bottom = (child.height - scroll.height).coerceAtLeast(0)
+                scroll.scrollTo(0, bottom)
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -301,7 +310,24 @@ class MainActivity : AppCompatActivity() {
             label(getString(R.string.app_tagline), com.google.android.material.R.style.TextAppearance_Material3_BodyMedium),
             section(getString(R.string.card_download), urlField, filled(getString(R.string.btn_download)) { startDownload() }),
             section(getString(R.string.card_jobs), jobsEmpty, jobsBox,
-                outlined(getString(R.string.btn_clear_done)) { Jobs.clearFinished() })
+                MaterialButton(this).apply {
+                    text = "⋮"
+                    contentDescription = getString(R.string.jobs_menu)
+                    minWidth = dp(48)
+                    setOnClickListener { anchor ->
+                        PopupMenu(this@MainActivity, anchor).apply {
+                            menu.add(0, 1, 0, R.string.btn_clear_done)
+                            menu.add(0, 2, 1, R.string.btn_retry_all)
+                            setOnMenuItemClickListener { item ->
+                                when (item.itemId) {
+                                    1 -> Jobs.clearFinished()
+                                    2 -> DownloadService.retryAll(this@MainActivity)
+                                }
+                                true
+                            }
+                        }.show()
+                    }
+                })
         )
 
         // --- Журнал: панель действий закреплена сверху, прокручивается только текст.
@@ -330,6 +356,7 @@ class MainActivity : AppCompatActivity() {
             isFillViewport = false
             addView(logView)
         }
+        journalScroll = logScroll
         val logCard = MaterialCardView(this, null, com.google.android.material.R.attr.materialCardViewFilledStyle)
         val logCardContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -441,10 +468,17 @@ class MainActivity : AppCompatActivity() {
                 launch { Jobs.list.collect { renderJobs(it) } }
                 launch {
                     DownloadState.log.collect { entry ->
+                        val wasAtBottom = logScroll.height > 0 &&
+                            logScroll.scrollY + logScroll.height >=
+                            (logScroll.getChildAt(0)?.height ?: 0) - dp(48)
                         logView.text = entry
-                        // Keep the newest journal output visible after every update.
-                        // post() waits until TextView has measured the new content.
-                        logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
+                        // Preserve the reader's position; follow new lines only if already at bottom.
+                        if (wasAtBottom && current == ID_LOG) {
+                            logScroll.post {
+                                val child = logScroll.getChildAt(0) ?: return@post
+                                logScroll.scrollTo(0, (child.height - logScroll.height).coerceAtLeast(0))
+                            }
+                        }
                     }
                 }
             }

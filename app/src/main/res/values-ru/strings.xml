@@ -78,4 +78,6 @@
     <string name="card_quick">Быстрый доступ</string>
     <string name="btn_add_tile">Добавить плитку в шторку</string>
     <string name="note_quick">Плитка и ярлык по долгому нажатию на иконку скачивают ссылки из буфера обмена. ShareDL также виден в системном меню «Поделиться».</string>
+    <string name="jobs_menu">Действия с загрузками</string>
+    <string name="btn_retry_all">Повторить все ошибки</string>
 </resources>

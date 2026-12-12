@@ -79,4 +79,6 @@
     <string name="card_quick">Quick access</string>
     <string name="btn_add_tile">Add tile to Quick Settings</string>
     <string name="note_quick">The tile and the long-press shortcut on the app icon download links from the clipboard. ShareDL also appears in the system Share menu.</string>
+    <string name="jobs_menu">Download actions</string>
+    <string name="btn_retry_all">Retry all failed</string>
 </resources>

@@ -37,6 +37,7 @@ class DownloadService : Service() {
         const val ACTION_PAUSE = "app.sharedl.PAUSE"
         const val ACTION_RESUME = "app.sharedl.RESUME"
         const val ACTION_CANCEL = "app.sharedl.CANCEL"
+        const val ACTION_RETRY_ALL = "app.sharedl.RETRY_ALL"
 
         private const val CH_PROGRESS = "dl_progress"
         private const val CH_ERRORS = "dl_errors"
@@ -48,6 +49,10 @@ class DownloadService : Service() {
         /** [text] может содержать несколько ссылок (через перевод строки или пробел). */
         fun add(ctx: Context, text: String) = ContextCompat.startForegroundService(
             ctx, Intent(ctx, DownloadService::class.java).setAction(ACTION_ADD).putExtra("text", text)
+        )
+
+        fun retryAll(ctx: Context) = ContextCompat.startForegroundService(
+            ctx, Intent(ctx, DownloadService::class.java).setAction(ACTION_RETRY_ALL)
         )
 
         fun control(ctx: Context, action: String, id: Int) = ContextCompat.startForegroundService(
@@ -150,6 +155,7 @@ class DownloadService : Service() {
             ACTION_PAUSE -> pause(id)
             ACTION_RESUME -> resume(id)
             ACTION_CANCEL -> cancel(id)
+            ACTION_RETRY_ALL -> retryAllFailed()
         }
         refresh()
         return START_NOT_STICKY
@@ -195,8 +201,14 @@ class DownloadService : Service() {
         if (j.state != DlState.PAUSED && j.state != DlState.FAILED) return
         Downloader.clearStop(id)
         nm.cancel(ERR_BASE + id)
-        Jobs.update(id) { it.copy(state = DlState.QUEUED, message = "") }
+        Jobs.update(id) {
+            it.copy(state = DlState.QUEUED, message = "", progress = if (j.state == DlState.FAILED) -1 else it.progress)
+        }
         launchJob(id)
+    }
+
+    private fun retryAllFailed() {
+        Jobs.list.value.filter { it.state == DlState.FAILED }.forEach { resume(it.id) }
     }
 
     private fun cancel(id: Int) {

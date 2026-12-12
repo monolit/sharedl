@@ -33,7 +33,10 @@ object Jobs {
 
     fun update(id: Int, f: (DlJob) -> DlJob) = list.update { l -> l.map { if (it.id == id) f(it) else it } }
 
-    fun clearFinished() = list.update { l -> l.filter { it.open } }
+    // Remove all terminal jobs, including FAILED and CANCELED; keep queued/running/paused.
+    fun clearFinished() = list.update { l ->
+        l.filter { it.state == DlState.QUEUED || it.state == DlState.RUNNING || it.state == DlState.PAUSED }
+    }
 }
 
 object Urls {
